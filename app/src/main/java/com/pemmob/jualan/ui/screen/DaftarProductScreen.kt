@@ -1,7 +1,5 @@
 package com.pemmob.jualan.ui.screen
 
-import android.content.res.Configuration
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,22 +46,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import coil.compose.AsyncImage
 import com.pemmob.jualan.R
-import com.pemmob.jualan.data.dummy.DummyData
 import com.pemmob.jualan.data.model.Category
 import com.pemmob.jualan.data.model.Product
-import com.pemmob.jualan.ui.theme.JualanTheme
-import kotlinx.coroutines.delay
+import com.pemmob.jualan.ui.viewmodel.ProductUiState
+import com.pemmob.jualan.ui.viewmodel.ProductViewModel
+import com.pemmob.jualan.util.JualanConstants.BASE_URL
 
 @Composable
-fun ProductItemCard(product: Product, onClick: () -> Unit){
+fun ProductItemCard(product: Product, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .padding(8.dp)
@@ -71,36 +69,39 @@ fun ProductItemCard(product: Product, onClick: () -> Unit){
             .clickable { onClick() },
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ){
+    ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            val imageRes = if (product.img == "dummy_product") R.drawable.dummy_product else R.drawable.dummy_product
-            Box(
-                modifier = Modifier.fillMaxWidth()
-            ){
-                Image(
-                    painter = painterResource(id=imageRes),
+            val imageModel: Any = if (product.img == "dummy_product") {
+                R.drawable.dummy_product
+            } else {
+                BASE_URL + "img/${product.img}"
+            }
+
+            Box(modifier = Modifier.fillMaxWidth()) {
+                AsyncImage(
+                    model = imageModel,
                     contentDescription = product.name,
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1F)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(androidx.compose.ui.graphics.Color.White),
+                        .background(Color.White),
                     contentScale = ContentScale.Fit
                 )
 
-                if (product.category != null){
+                if (product.category != null) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(4.dp)
                             .clip(RoundedCornerShape(4.dp))
                             .background(MaterialTheme.colorScheme.secondary)
-                    ){
+                    ) {
                         Text(
                             text = product.category.name,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondary,
-                            modifier = Modifier.padding(horizontal = 6.dp,vertical=2.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
@@ -128,95 +129,75 @@ fun ProductItemCard(product: Product, onClick: () -> Unit){
 }
 
 @Composable
-fun CategoryItem(category: Category, isSelected: Boolean, onClick: () -> Unit){
+fun CategoryItem(category: Category, isSelected: Boolean, onClick: () -> Unit) {
     val containerColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-    val contentColor  = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
 
     Card(
-        modifier = Modifier.clickable{onClick()},
+        modifier = Modifier.clickable { onClick() },
         colors = CardDefaults.cardColors(
-            containerColor=containerColor,
-            contentColor=contentColor
+            containerColor = containerColor,
+            contentColor = contentColor
         )
     ) {
         Text(
             text = category.name,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical=8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             fontWeight = FontWeight.Medium
         )
     }
 }
 
-@Preview(showBackground = true)
+// ============ STATEFUL ============
 @Composable
-fun PreviewProduct(){
-    ProductItemCard(product = DummyData.products[0], onClick = {})
-}
+fun DaftarProdukScreen(navController: NavController? = null, viewModel: ProductViewModel) {
+    var selectedCategoryId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val uiState by viewModel.uiState.collectAsState()
 
-@Preview(showBackground = true)
-@Composable
-fun PreviewCategory(){
-    JualanTheme {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            CategoryItem(
-                category = DummyData.categories[0],
-                isSelected = true,
-                onClick = {}
+    when (val state = uiState) {
+        is ProductUiState.Loading -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        }
+        is ProductUiState.Error -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Error: ${state.message}", color = MaterialTheme.colorScheme.error)
+            }
+        }
+        is ProductUiState.Success -> {
+            if (selectedCategoryId == null && state.categories.isNotEmpty()) {
+                selectedCategoryId = state.categories.first().id
+            }
+
+            val filteredByCategory = if (selectedCategoryId != null) {
+                state.products.filter { it.category_id == selectedCategoryId }
+            } else {
+                state.products
+            }
+
+            val filteredProducts = if (searchQuery.isBlank()) {
+                filteredByCategory
+            } else {
+                filteredByCategory.filter { it.name.contains(searchQuery, ignoreCase = true) }
+            }
+
+            StatelessDaftarProduct(
+                categories = state.categories,
+                selectedCategoryId = selectedCategoryId,
+                onCategorySelected = { selectedCategoryId = it },
+                searchQuery = searchQuery,
+                onSearchQueryChange = { searchQuery = it },
+                products = filteredProducts,
+                onProductClick = { product -> navController?.navigate("detail/${product.id}") },
+                onContactUsClick = { navController?.navigate("hubungi_kami") }
             )
         }
     }
 }
 
-// ============ STATEFUL: pengelola state ============
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DaftarProdukScreen(navController: NavController? = null) {
-    var selectedCategoryId by rememberSaveable {
-        mutableStateOf(DummyData.categories.firstOrNull()?.id)
-    }
-    var searchQuery by rememberSaveable { mutableStateOf(value = "") }
-    var isLoading by remember { mutableStateOf(false) }
-    var filteredProducts by remember { mutableStateOf(emptyList<Product>()) }
-
-    // Jalan ulang setiap kategori / kata kunci berubah
-    LaunchedEffect(selectedCategoryId, searchQuery) {
-        isLoading = true
-        delay(1000) // simulasi loading dari server
-
-        val filteredByCategory = if (selectedCategoryId != null) {
-            DummyData.products.filter { it.category_id == selectedCategoryId }
-        } else DummyData.products
-
-        filteredProducts = if (searchQuery.isBlank()) {
-            filteredByCategory
-        } else {
-            filteredByCategory.filter { it.name.contains(searchQuery, ignoreCase = true) }
-        }
-
-        isLoading = false
-    }
-
-    StatelessDaftarProduct(
-        categories = DummyData.categories,
-        selectedCategoryId = selectedCategoryId,
-        onCategorySelected = { selectedCategoryId = it },
-        searchQuery = searchQuery,
-        onSearchQueryChange = { searchQuery = it },
-        isLoading = isLoading,
-        products = filteredProducts,
-        onProductClick = { product ->
-            navController?.navigate("detail/${product.id}")
-        },
-        onContactUsClick = {
-            navController?.navigate("hubungi_kami")
-        }
-    )
-}
-
-// ============ STATELESS: hanya menampilkan UI ============
+// ============ STATELESS ============
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatelessDaftarProduct(
@@ -225,7 +206,6 @@ fun StatelessDaftarProduct(
     onCategorySelected: (Int) -> Unit,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
-    isLoading: Boolean,
     products: List<Product>,
     onProductClick: (Product) -> Unit,
     onContactUsClick: () -> Unit
@@ -243,13 +223,9 @@ fun StatelessDaftarProduct(
                 ),
                 actions = {
                     IconButton(onClick = { }) {
-                        Icon(
-                            imageVector = Icons.Outlined.ShoppingCart,
-                            contentDescription = "Keranjang"
-                        )
+                        Icon(imageVector = Icons.Outlined.ShoppingCart, contentDescription = "Keranjang")
                     }
 
-                    // Tahap F: menu titik tiga
                     Box {
                         IconButton(onClick = { menuExpanded = true }) {
                             Icon(
@@ -269,10 +245,7 @@ fun StatelessDaftarProduct(
                                     onContactUsClick()
                                 },
                                 leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.Email,
-                                        contentDescription = "Email"
-                                    )
+                                    Icon(imageVector = Icons.Default.Email, contentDescription = "Email")
                                 }
                             )
                         }
@@ -286,7 +259,6 @@ fun StatelessDaftarProduct(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            // Tahap C.5: kolom pencarian
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
@@ -303,7 +275,6 @@ fun StatelessDaftarProduct(
                 modifier = Modifier.padding(16.dp)
             )
 
-            // Tahap C.6: LazyRow memakai parameter
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -324,49 +295,25 @@ fun StatelessDaftarProduct(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
-            // Tahap C.7 - C.9: loading / kosong / grid
-            if (isLoading) {
+            if (products.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator()
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text("Mencari data...")
-                    }
+                    Text("Produk tidak ditemukan.")
                 }
             } else {
-                if (products.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Produk tidak ditemukan.")
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(products) { product ->
-                            ProductItemCard(product = product) {
-                                onProductClick(product)
-                            }
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(products) { product ->
+                        ProductItemCard(product = product) {
+                            onProductClick(product)
                         }
                     }
                 }
             }
         }
-    }
-}
-
-@Preview(name = "Light", showBackground = true)
-@Preview(
-    name = "Dark",
-    showBackground = true,
-    uiMode = Configuration.UI_MODE_NIGHT_YES
-)
-@Composable
-fun PreviewDaftarProduk() {
-    JualanTheme {
-        DaftarProdukScreen()
     }
 }

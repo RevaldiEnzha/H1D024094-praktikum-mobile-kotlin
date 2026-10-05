@@ -24,3 +24,8 @@
 ![pertemuan 4 (1)](images/pertemuan4.png)
 ![pertemuan 4 (2)](images/pertemuan4(2).png)
 ![pertemuan 4 (2)](images/pertemuan4(3).png)
+
+## Pertemuan 5
+
+![pertemuan 5 (1)](images/pertemuan5.png)
+![pertemuan 5 (2)](images/pertemuan5(2).png)
