@@ -51,7 +51,7 @@ Base URL lokal: `http://localhost/toko-api/public`
 | ![](screenshots/api-delete.png) |
 
 # Pertemuan 5
-## Screenshots Pertemuan 4
+## Screenshots Pertemuan 5
 
 | registrasi | login | login berhasil (list produk) | login gagal |
 |---|---|---|---|
