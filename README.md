@@ -5,7 +5,7 @@
 **Shift Awal** : I  
 **Shift Baru** : H  
 
-## Pertemuan 1
+## Screenshots Pertemuan 2
 
 | Hello World | Column | Row |
 |---|---|---|
