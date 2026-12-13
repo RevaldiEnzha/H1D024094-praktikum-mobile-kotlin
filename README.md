@@ -5,6 +5,8 @@
 **Shift Awal** : I  
 **Shift Baru** : H  
 
+# Pertemuan 4
+
 ## Screenshots Pertemuan 4
 
 | registrasi | login | list-produk |
@@ -47,3 +49,18 @@ Base URL lokal: `http://localhost/toko-api/public`
 | api delete |
 |---|
 | ![](screenshots/api-delete.png) |
+
+# Pertemuan 5
+## Screenshots Pertemuan 4
+
+| registrasi | login | login berhasil (list produk) | login gagal |
+|---|---|---|---|
+| ![](screenshots/registrasi-pert5.png) | ![](screenshots/hal-login.png) | ![](screenshots/list-pert5.png) | ![](screenshots/login-gagal-pert5.png) |
+
+| form-tambah | list bertambah | detail |
+|---|---|---|
+| ![](screenshots/form-tambah-pert5.png) | ![](screenshots/list-bertambah.png) | ![](screenshots/detail-pert5.png) |
+
+| ubah | hapus |
+|---|---|
+| ![](screenshots/ubah.png) | ![](screenshots/hapus.png) |
